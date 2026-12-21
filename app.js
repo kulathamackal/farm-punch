@@ -89,8 +89,8 @@ function stateOf(w) {
 // ---------- screens ----------
 function paint() {
   const n = S.q.length + (S.rqN || 0), e = S.errs.length + (S.rqE || 0);
-  $('mode').innerHTML = S.token ? `<button data-m="urg" class="${S.mode === 'urg' ? 'on' : ''}">🚨 അടിയന്തരം${urgN() ? ' <span class="mb">' + urgN() + '</span>' : ''}<br>Urgent</button><button data-m="tomy" class="${S.mode === 'tomy' ? 'on' : ''}">📋 ജോലികൾ<br>Works</button><button data-m="punch" class="${S.mode === 'punch' ? 'on' : ''}">👷 ഹാജർ<br>IN · OUT</button><button data-m="more" class="${S.mode === 'more' || S.mode === 'page' ? 'on' : ''}">☰ എല്ലാം<br>All pages</button>` : '';
-  document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { S.mode = b.dataset.m; LS.set('mode', S.mode); S.tomyNew = true; paint(); window.scrollTo(0, 0); });
+  $('mode').innerHTML = S.token ? `<button data-m="urg" class="${S.mode === 'urg' ? 'on' : ''}">🚨 അടിയന്തരം${urgN() ? ' <span class="mb">' + urgN() + '</span>' : ''}<br>Urgent</button><button data-m="tomy" class="${S.mode === 'tomy' ? 'on' : ''}">📋 ജോലികൾ<br>Works</button><button data-m="punch" class="${isCrew() ? 'on' : ''}">👷 ഹാജർ<br>IN · OUT</button><button data-m="more" class="${S.mode === 'more' || (S.mode === 'page' && !isCrew()) ? 'on' : ''}">☰ എല്ലാം<br>All pages</button>` : '';
+  document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { if (b.dataset.m === 'punch') { openCrew(); return; } S.mode = b.dataset.m; LS.set('mode', S.mode); S.tomyNew = true; paint(); window.scrollTo(0, 0); });
   $('st').innerHTML = (S.net === 'sending' ? '<span class="pill">🔄 അയയ്ക്കുന്നു / sending…</span>' : n ? `<span class="pill w">📴 ${n} ഫോണിൽ — സിഗ്നൽ വന്നാൽ അയയ്ക്കും / saved on phone</span>` : S.lastOk ? `<span class="pill">🟢 എല്ലാം അയച്ചു / all sent · ${hm(S.lastOk)}</span>` : '<span class="pill">…</span>') +
     (e ? `<span class="pill e">⚠️ ${e} ശ്രദ്ധിക്കുക / check</span>` : '') + (S.net === 'weak' || S.net === 'offline' ? '<span class="pill w">സിഗ്നൽ ഇല്ല / no signal</span>' : '');
   if (!S.token) return pairScreen();
@@ -149,7 +149,10 @@ document.addEventListener('click', ev => {   // inside Tomy's page: IN / OUT lin
   if (r) { ev.preventDefault(); ev.stopImmediatePropagation(); flush(true); }
 }, true);
 // 🚨 Urgent as its own button (Kurian 28/10/2026): the same count as the Urgent tab on Tomy's page
-function urgN() { const D = S.tomy && S.tomy.d; if (!D || !D.items) return 0; const I = D.items;
+// v5: Today's crew (the farm app's ?p=crew) is the 👷 IN · OUT button; the old code / photo IN screen stays under ☰ All pages
+function isCrew() { return S.mode === 'page' && S.page && S.page.p === 'crew'; }
+function openCrew() { S.mode = 'page'; S.page = { p: 'crew', ds: '' }; LS.set('mode', 'more'); paint(); window.scrollTo(0, 0); }
+function urgN() { const D = S.tomy && S.tomy.d; if (D && typeof D.urgN === 'number') return D.urgN; if (!D || !D.items) return 0; const I = D.items;
   return I.filter(x => x.g === 'late').length + I.filter(x => x.g === 'today' && x.cat === 'fert' && x.to === D.ds).length + I.filter(x => x.cat === 'stock' && x.g !== 'late').length +
     I.filter(x => x.cat === 'book' && x.g !== 'late').length + I.filter(x => x.cat === 'gauge').length + ((D.buyNow || []).length ? 1 : 0); }
 document.addEventListener('click', ev => {   // a tab chip inside Tomy's page: keep the top buttons in step
@@ -208,7 +211,7 @@ function pairScreen() {
 // Each farm page (approve day, Now, fertiliser, irrigation, maintenance, photos, expenses, issues, new worker, contractor) is kept on the
 // phone and opened here at once. The page's saves are kept on the phone first (IndexedDB, photos too) and sent by themselves when there is
 // signal; look-ups and IN-codes need signal. Owner-only actions are not possible from Tomy's phone.
-const PAGES = [['casual', '👷 ദിവസം ഉറപ്പിക്കൽ / Approve day'], ['now', '📍 ഇപ്പോൾ ചെയ്യുന്ന ജോലി / Now'], ['fert', '🌱 വളം / Fertiliser'], ['irrig', '💧 നന · മഴമാപിനി / Irrigation'],
+const PAGES = [['crew', '👷 ഇന്നത്തെ ജോലിക്കാർ / Today\'s crew'], ['casual', '👷 ദിവസം ഉറപ്പിക്കൽ / Approve day'], ['now', '📍 ഇപ്പോൾ ചെയ്യുന്ന ജോലി / Now'], ['fert', '🌱 വളം / Fertiliser'], ['irrig', '💧 നന · മഴമാപിനി / Irrigation'],
   ['upkeep', '🔧 പരിപാലനം / Maintenance'], ['photos', '📷 ഫീൽഡ് ഫോട്ടോ / Field photos'], ['expense', '🧾 ചെലവ് · ബില്ല് / Expenses'], ['issue', '🩺 ചെടി പ്രശ്നം / Field issues'],
   ['register', '🆔 പുതിയ ജോലിക്കാരൻ / New worker'], ['vendor', '🏢 കോൺട്രാക്ടർ / Contractor']];
 const PNAME = {}; PAGES.forEach(x => PNAME[x[0]] = x[1]);
@@ -274,7 +277,7 @@ async function appRun(fn, arg, ok, fail, win, pg) {   // google.script.run from 
 function appNav(href) {
   let u; try { u = new URL(href); } catch (e) { return; }
   const p = u.searchParams.get('p') || '', ds = u.searchParams.get('ds') || '';
-  if (p === 'casual' && !ds && (S.mode === 'tomy' || S.mode === 'urg')) { S.mode = 'punch'; }
+  if (p === 'crew') { S.mode = 'page'; S.page = { p: 'crew', ds }; }   // v5: Today's crew opens in the app
   else if (PNAME[p]) { S.mode = 'page'; S.page = { p, ds }; }
   else if (p === 'today' || p === 'tomy' || !p) { S.mode = 'tomy'; S.tomyNew = true; }
   else { window.open(href, '_blank'); return; }
@@ -287,10 +290,11 @@ function nextPrefetch() {   // keeps a fresh copy of every page on the phone, on
 }
 function moreScreen() {
   const L = S.rqL || [];
-  let h = '<div class="card" id="more"><div class="h">☰ എല്ലാ പേജുകളും / All pages</div><div class="note" style="margin:4px 0 8px">സിഗ്നൽ ഇല്ലെങ്കിലും തുറക്കാം, സേവ് ചെയ്യാം — സിഗ്നൽ വരുമ്പോൾ തനിയെ അയയ്ക്കും. / Open and save even with no signal — sent when there is signal.</div>' +
+  let h = '<div class="card" id="more"><div class="h">☰ എല്ലാ പേജുകളും / All pages</div><button class="btn full gray" id="oldpunch" style="margin:6px 0">📲 കോഡ് / ഫോട്ടോ വെച്ച് IN · OUT (പഴയ രീതി) / IN with code or photo</button><div class="note" style="margin:4px 0 8px">സിഗ്നൽ ഇല്ലെങ്കിലും തുറക്കാം, സേവ് ചെയ്യാം — സിഗ്നൽ വരുമ്പോൾ തനിയെ അയയ്ക്കും. / Open and save even with no signal — sent when there is signal.</div>' +
     PAGES.map(([p, nm]) => { const c = LS.get('pg_' + p, null); return `<button class="btn full" style="text-align:left;background:#fff;color:var(--ink);border:1px solid var(--line)" data-pg="${p}">${esc(nm)}<span class="note" style="float:right">${c ? hm(c.at) : '—'}</span></button>`; }).join('') + '</div>';
   if (L.length) h += '<div class="card"><div class="h">📴 ഫോണിൽ സൂക്ഷിച്ചത് / Saved on the phone</div>' + L.map(x => `<div class="q"><span class="${x.err ? 'er' : ''}">${x.err ? '⚠️' : '⏳'} ${esc(x.label)} · ${hm(x.at)}${x.err ? ' — ' + esc(x.err) : ''}</span>${x.err ? `<button data-rr="${esc(x.uid)}">↻</button><button data-rx="${esc(x.uid)}">✖</button>` : ''}</div>`).join('') + '<button class="btn full" id="sendRuns">↻ ഇപ്പോൾ അയയ്ക്കുക / Send now</button></div>';
   $('app').innerHTML = h;
+  const op = $('oldpunch'); if (op) op.onclick = () => { S.mode = 'punch'; paint(); window.scrollTo(0, 0); };
   document.querySelectorAll('[data-pg]').forEach(b => b.onclick = () => { S.mode = 'page'; S.page = { p: b.dataset.pg, ds: '' }; paint(); window.scrollTo(0, 0); });
   document.querySelectorAll('[data-rx]').forEach(b => b.onclick = async () => { if (confirm('ഇത് ഒഴിവാക്കട്ടെ? / Remove this?')) { await IDB.del(b.dataset.rx); countRq(); } });
   document.querySelectorAll('[data-rr]').forEach(b => b.onclick = async () => { const it = (S.rqL || []).find(x => x.uid === b.dataset.rr); if (it) { delete it.err; await IDB.put(it); countRq(); flushRuns(); } });
